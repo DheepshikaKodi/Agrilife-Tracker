@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agrilife Tracker</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<style>
+  :root{
+    --bg:#f4f6f2; --card:#fff; --ink:#1f2a1f; --muted:#6b776b; --line:#e2e7df;
+    --green:#2e7d32; --green-soft:#e8f3e8; --red:#c62828; --red-soft:#fdecea;
+    --amber:#b26a00; --amber-soft:#fff4e0; --blue:#1565c0; --blue-soft:#e8f0fb;
+    --radius:10px; --shadow:0 1px 3px rgba(0,0,0,.06),0 1px 2px rgba(0,0,0,.04);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:15px}
+  button,input,select,textarea{font:inherit}
+  .hidden{display:none!important}
+  .btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;color:var(--ink)}
+  .btn:hover{background:#f7f9f6}
+  .btn.primary{background:var(--green);border-color:var(--green);color:#fff}
+  .btn.primary:hover{filter:brightness(1.07)}
+  .btn.danger{color:var(--red);border-color:#f2c7c3}
+  .btn.small{padding:4px 10px;font-size:13px}
+  .link{background:none;border:none;color:var(--green);cursor:pointer;padding:0;text-decoration:underline}
+  input,select,textarea{border:1px solid var(--line);border-radius:8px;padding:9px 11px;background:#fff;color:var(--ink);width:100%}
+  input:focus,select:focus,textarea:focus{outline:2px solid #a5d6a7;border-color:var(--green)}
+  label{font-size:13px;color:var(--muted);display:block;margin:12px 0 4px}
+
+  /* ---------- Sign-in ---------- */
+  #auth{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+  .auth-card{background:var(--card);border-radius:14px;box-shadow:var(--shadow);padding:32px;width:100%;max-width:380px}
+  .brand{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+  .brand .logo{width:36px;height:36px;border-radius:9px;background:var(--green);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700}
+  .brand h1{font-size:20px;margin:0}
+  .auth-card p.sub{color:var(--muted);margin:0 0 18px}
+  .auth-card .btn.primary{width:100%;margin-top:18px;padding:11px}
+  .msg{margin-top:14px;font-size:14px;padding:9px 11px;border-radius:8px}
+  .msg.err{background:var(--red-soft);color:var(--red)}
+  .msg.ok{background:var(--green-soft);color:var(--green)}
+
+  .pw-wrap{position:relative}
+  .pw-wrap input{padding-right:64px}
+  .pw-toggle{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--green);cursor:pointer;font-size:13px;padding:6px}
+  .pw-note{font-size:12px;color:var(--muted);margin-top:5px}
+  .caps{font-size:12px;color:var(--amber);background:var(--amber-soft);border-radius:6px;padding:4px 8px;margin-top:6px}
+
+  /* ---------- App shell ---------- */
+  header.top{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+  .top-inner{max-width:920px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:12px}
+  .top-inner .brand h1{font-size:17px}
+  .top-inner .brand .logo{width:30px;height:30px;font-size:14px}
+  .spacer{flex:1}
+  .who{font-size:14px;color:var(--muted);text-align:right;line-height:1.2}
+  .who b{color:var(--ink);display:block}
+  .role{font-size:11px;text-transform:uppercase;letter-spacing:.04em;background:var(--green-soft);color:var(--green);padding:2px 7px;border-radius:20px}
+  main{max-width:920px;margin:0 auto;padding:18px 16px 60px}
+  .greet{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+  .greet h2{margin:0;font-size:22px}
+  .greet .date{color:var(--muted)}
+
+  /* Capture bar */
+  .capture{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:12px;margin-bottom:14px}
+  .capture-row{display:flex;gap:8px}
+  .capture-row input{flex:1;font-size:16px;padding:11px 13px}
+  .capture-opts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+  .chip{border:1px solid var(--line);background:#fff;border-radius:20px;padding:5px 12px;font-size:13px;cursor:pointer;color:var(--ink)}
+  .chip.on{background:var(--green);border-color:var(--green);color:#fff}
+  .capture-opts select,.capture-opts input{width:auto;padding:5px 9px;font-size:13px;border-radius:20px}
+  .capture-hint{font-size:12px;color:var(--muted);margin-top:8px}
+
+  /* Stats + filters */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+  .stat{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:12px 14px;cursor:pointer;border:2px solid transparent}
+  .stat .n{font-size:24px;font-weight:700}
+  .stat .l{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+  .stat.red .n{color:var(--red)} .stat.amber .n{color:var(--amber)} .stat.blue .n{color:var(--blue)} .stat.green .n{color:var(--green)}
+  .filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+
+  /* Sections + tasks */
+  section.bucket{margin-bottom:18px}
+  section.bucket h3{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:0 0 8px;display:flex;gap:8px;align-items:center}
+  section.bucket h3 .count{background:#e9ede7;color:var(--ink);border-radius:20px;padding:1px 8px;font-size:12px}
+  section.bucket.overdue h3{color:var(--red)}
+  .list{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
+  .task{display:flex;align-items:center;gap:12px;padding:11px 14px;border-bottom:1px solid var(--line);cursor:pointer}
+  .task:last-child{border-bottom:none}
+  .task:hover{background:#fafbf9}
+  .check{width:22px;height:22px;border-radius:50%;border:2px solid #b7c2b5;flex:none;display:flex;align-items:center;justify-content:center;background:#fff;cursor:pointer}
+  .check:hover{border-color:var(--green)}
+  .task.done .check{background:var(--green);border-color:var(--green);color:#fff}
+  .task.done .t-title{text-decoration:line-through;color:var(--muted)}
+  .t-body{flex:1;min-width:0}
+  .t-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .t-meta{font-size:12px;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap;margin-top:2px}
+  .t-meta .late{color:var(--red);font-weight:600}
+  .pri{font-size:11px;padding:2px 8px;border-radius:20px;flex:none}
+  .pri.high{background:var(--amber-soft);color:var(--amber)}
+  .pri.urgent{background:var(--red-soft);color:var(--red)}
+  .esc{font-size:11px;padding:2px 8px;border-radius:20px;background:var(--red);color:#fff;flex:none}
+  .empty{padding:14px;color:var(--muted);font-size:14px;text-align:center}
+
+  /* Modal */
+  .overlay{position:fixed;inset:0;background:rgba(20,30,20,.35);display:flex;align-items:flex-start;justify-content:center;padding:40px 16px;z-index:20;overflow:auto}
+  .modal{background:#fff;border-radius:14px;width:100%;max-width:520px;padding:22px;box-shadow:0 10px 40px rgba(0,0,0,.2)}
+  .modal h3{margin:0 0 6px}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .modal-actions{display:flex;gap:8px;margin-top:20px;align-items:center}
+  .history{margin-top:16px;border-top:1px solid var(--line);padding-top:10px;font-size:13px;color:var(--muted);max-height:160px;overflow:auto}
+  .history div{padding:3px 0}
+
+  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1f2a1f;color:#fff;padding:10px 16px;border-radius:8px;font-size:14px;z-index:30;box-shadow:var(--shadow)}
+  .toast button{background:none;border:none;color:#a5d6a7;margin-left:10px;cursor:pointer;font-weight:600}
+
+  @media (max-width:640px){
+    .stats{grid-template-columns:repeat(2,1fr)}
+    .who{display:none}
+    .row2{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+
+<!-- ===================== SIGN-IN ===================== -->
+<div id="auth" class="hidden">
+  <div class="auth-card">
+    <div class="brand"><div class="logo">A</div><h1>Agrilife Tracker</h1></div>
+
+    <form id="loginForm">
+      <p class="sub">Sign in to see your day.</p>
+      <label for="loginEmail">Work email</label>
+      <input id="loginEmail" type="email" autocomplete="username" required>
+      <label for="loginPass">Password</label>
+      <div class="pw-wrap">
+        <input id="loginPass" type="password" autocomplete="current-password" required>
+        <button type="button" class="pw-toggle" data-for="loginPass">Show</button>
+      </div>
+      <div class="pw-note">Passwords are case-sensitive: <b>A</b> and <b>a</b> are different.</div>
+      <div class="caps hidden" data-caps="loginPass">⇪ Caps Lock is on</div>
+      <button class="btn primary" type="submit">Sign in</button>
+      <p style="margin:14px 0 0;font-size:14px"><button type="button" class="link" id="forgotBtn">Forgot password?</button></p>
+    </form>
+
+    <form id="resetForm" class="hidden">
+      <p class="sub">Choose a new password.</p>
+      <label for="newPass">New password (at least 8 characters)</label>
+      <div class="pw-wrap">
+        <input id="newPass" type="password" minlength="8" autocomplete="new-password" required>
+        <button type="button" class="pw-toggle" data-for="newPass">Show</button>
+      </div>
+      <div class="pw-note">Case-sensitive. Use a mix of letters and numbers.</div>
+      <div class="caps hidden" data-caps="newPass">⇪ Caps Lock is on</div>
+      <button class="btn primary" type="submit">Save password</button>
+    </form>
+
+    <div id="authMsg" class="msg hidden"></div>
+  </div>
+</div>
+
+<!-- ===================== APP ===================== -->
+<div id="app" class="hidden">
+  <header class="top">
+    <div class="top-inner">
+      <div class="brand"><div class="logo">A</div><h1>Agrilife Tracker</h1></div>
+      <div class="spacer"></div>
+      <div class="who"><b id="meName"></b><span class="role" id="meRole"></span></div>
+      <button class="btn small" id="signOutBtn">Sign out</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="greet">
+      <h2 id="greeting">Good morning</h2>
+      <span class="date" id="todayLabel"></span>
+    </div>
+
+    <!-- Quick capture -->
+    <form class="capture" id="captureForm" autocomplete="off">
+      <div class="capture-row">
+        <input id="capTitle" placeholder="Add a task… e.g. Call lab about payment" maxlength="300" required>
+        <button class="btn primary" type="submit">Add</button>
+      </div>
+      <div class="capture-opts">
+        <span style="font-size:13px;color:var(--muted)">Due</span>
+        <button type="button" class="chip" data-due="1h">In 1 hour</button>
+        <button type="button" class="chip on" data-due="eod">Today 6 pm</button>
+        <button type="button" class="chip" data-due="tom">Tomorrow 9 am</button>
+        <button type="button" class="chip" data-due="none">No date</button>
+        <input type="datetime-local" id="capCustom" title="Pick a date and time">
+        <select id="capAssignee" title="Assign to"></select>
+        <select id="capPriority" title="Priority">
+          <option value="normal">Normal</option>
+          <option value="high">High</option>
+          <option value="urgent">Urgent</option>
+        </select>
+      </div>
+      <div class="capture-hint">Press Enter to add. Tasks not done by their due time are reminded; still open 24 h later, the manager is told.</div>
+    </form>
+
+    <!-- Counters -->
+    <div class="stats">
+      <div class="stat red" data-jump="overdue"><div class="n" id="nOverdue">0</div><div class="l">Overdue</div></div>
+      <div class="stat amber" data-jump="today"><div class="n" id="nToday">0</div><div class="l">Due today</div></div>
+      <div class="stat blue" data-jump="upcoming"><div class="n" id="nUpcoming">0</div><div class="l">Next 7 days</div></div>
+      <div class="stat green" data-jump="done"><div class="n" id="nDone">0</div><div class="l">Done today</div></div>
+    </div>
+
+    <!-- Whose tasks -->
+    <div class="filters" id="scopeChips"></div>
+
+    <div id="buckets"></div>
+  </main>
+</div>
+
+<!-- Task detail -->
+<div id="taskModal" class="overlay hidden">
+  <form class="modal" id="taskForm">
+    <h3>Task</h3>
+    <label for="tTitle">Title</label>
+    <input id="tTitle" required maxlength="300">
+    <label for="tNotes">Notes</label>
+    <textarea id="tNotes" rows="3"></textarea>
+    <div class="row2">
+      <div><label for="tDue">Due</label><input id="tDue" type="datetime-local"></div>
+      <div><label for="tPriority">Priority</label>
+        <select id="tPriority"><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option></select></div>
+    </div>
+    <div class="row2">
+      <div><label for="tAssignee">Assigned to</label><select id="tAssignee"></select></div>
+      <div><label for="tArea">Area</label><select id="tArea"></select></div>
+    </div>
+    <div class="t-meta" id="tInfo" style="margin-top:12px"></div>
+    <div class="modal-actions">
+      <button class="btn primary" type="submit">Save</button>
+      <button class="btn" type="button" id="tToggle">Mark done</button>
+      <div class="spacer"></div>
+      <button class="btn danger" type="button" id="tDelete">Delete</button>
+      <button class="btn" type="button" id="tClose">Close</button>
+    </div>
+    <div class="history" id="tHistory"></div>
+  </form>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script>
+/* =====================================================================
+   Agrilife Tracker v7 — Page 1: Sign-in + My Day
+   Data lives in Supabase; security is enforced there (Row Level Security).
+   ===================================================================== */
+const SUPABASE_URL = 'https://bnhohcgptnrawjgtnnix.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_BwNPPk34NxHnfdvw7EW5GA_rj48N0OE'; // public by design
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const state = { me: null, profile: null, people: [], areas: [], tasks: [], scope: 'mine', capDue: 'eod', editing: null };
+const $ = id => document.getElementById(id);
+
+/* ---------- small helpers ---------- */
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const startOfDay = (d = new Date()) => { const x = new Date(d); x.setHours(0,0,0,0); return x; };
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const fmtTime = d => d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+const fmtDay  = d => d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+// datetime-local <-> Date (uses the computer's own time zone, i.e. IST)
+const toLocalInput = iso => { if (!iso) return ''; const d = new Date(iso); const p = n => String(n).padStart(2,'0');
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
+const fromLocalInput = v => v ? new Date(v).toISOString() : null;
+const personName = id => (state.people.find(p => p.id === id) || {}).full_name || 'Someone';
+const isManager = () => ['manager','superadmin'].includes(state.profile?.role);
+const isSuper = () => state.profile?.role === 'superadmin';
+
+function relDue(iso) {
+  if (!iso) return '';
+  const d = new Date(iso), now = new Date(), today = startOfDay();
+  if (d < now) {
+    const h = Math.floor((now - d) / 36e5);
+    return h < 1 ? 'overdue' : h < 48 ? `overdue ${h} h` : `overdue ${Math.floor(h / 24)} days`;
+  }
+  if (d < addDays(today, 1)) return 'today ' + fmtTime(d);
+  if (d < addDays(today, 2)) return 'tomorrow ' + fmtTime(d);
+  return fmtDay(d) + ' ' + fmtTime(d);
+}
+
+let toastTimer;
+function toast(text, undoFn) {
+  const t = $('toast');
+  t.innerHTML = esc(text) + (undoFn ? ' <button>Undo</button>' : '');
+  t.classList.remove('hidden');
+  if (undoFn) t.querySelector('button').onclick = () => { t.classList.add('hidden'); undoFn(); };
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add('hidden'), 5000);
+}
+function authMsg(text, kind = 'err') { const m = $('authMsg'); m.textContent = text; m.className = 'msg ' + kind; }
+function friendly(err) {
+  const m = (err && err.message) || String(err);
+  if (/invalid login/i.test(m)) return 'Email or password is not correct. Click "Show" to check the spelling and capital letters.';
+  if (/email not confirmed/i.test(m)) return 'This account is not confirmed yet. Ask the admin to confirm it in Supabase (Authentication → Users).';
+  if (/rate limit|too many/i.test(m)) return 'Too many attempts. Wait a minute and try again.';
+  if (/row-level security/i.test(m)) return 'You do not have permission to do that.';
+  if (/Failed to fetch|NetworkError/i.test(m)) return 'Cannot reach the server. Check your internet connection.';
+  return m;
+}
+
+/* =====================================================================
+   SIGN-IN
+   ===================================================================== */
+$('loginForm').onsubmit = async e => {
+  e.preventDefault();
+  authMsg('Signing in…', 'ok');
+  const { error } = await db.auth.signInWithPassword({ email: $('loginEmail').value.trim().toLowerCase(), password: $('loginPass').value });
+  if (error) authMsg(friendly(error));
+};
+$('forgotBtn').onclick = async () => {
+  const email = $('loginEmail').value.trim();
+  if (!email) return authMsg('Type your email above first, then click "Forgot password?".');
+  const { error } = await db.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+  authMsg(error ? friendly(error) : 'If that email has an account, a reset link is on its way.', error ? 'err' : 'ok');
+};
+$('resetForm').onsubmit = async e => {
+  e.preventDefault();
+  const { error } = await db.auth.updateUser({ password: $('newPass').value });
+  if (error) return authMsg(friendly(error));
+  authMsg('Password saved.', 'ok');
+  $('resetForm').classList.add('hidden');
+  history.replaceState(null, '', location.pathname);
+  startApp();
+};
+$('signOutBtn').onclick = () => db.auth.signOut();
+
+// Show / hide password, and warn when Caps Lock is on
+document.querySelectorAll('.pw-toggle').forEach(b => b.onclick = () => {
+  const inp = $(b.dataset.for), show = inp.type === 'password';
+  inp.type = show ? 'text' : 'password';
+  b.textContent = show ? 'Hide' : 'Show';
+  inp.focus();
+});
+['loginPass', 'newPass'].forEach(id => ['keydown', 'keyup'].forEach(ev =>
+  $(id).addEventListener(ev, e => {
+    if (e.getModifierState) document.querySelector(`[data-caps="${id}"]`).classList.toggle('hidden', !e.getModifierState('CapsLock'));
+  })));
+
+db.auth.onAuthStateChange((event, session) => {
+  if (event === 'PASSWORD_RECOVERY') { showAuth('reset'); return; }
+  if (event === 'SIGNED_OUT') { state.me = null; showAuth('login'); return; }
+  if (session && !state.me && $('resetForm').classList.contains('hidden')) { state.me = session.user; startApp(); }
+});
+
+function showAuth(mode) {
+  $('app').classList.add('hidden'); $('auth').classList.remove('hidden');
+  $('loginForm').classList.toggle('hidden', mode !== 'login');
+  $('resetForm').classList.toggle('hidden', mode !== 'reset');
+  $('authMsg').classList.add('hidden');
+}
+
+(async () => {
+  const { data } = await db.auth.getSession();
+  if (!data.session) showAuth('login');
+})();
+
+/* =====================================================================
+   APP START
+   ===================================================================== */
+let refreshTimer;
+async function startApp() {
+  const [{ data: prof, error: e1 }, { data: people }, { data: areas }] = await Promise.all([
+    db.from('profiles').select('*').eq('id', state.me.id).single(),
+    db.from('profiles').select('id, full_name, role, manager_id, active').order('full_name'),
+    db.from('areas').select('id, name, icon').order('name'),
+  ]);
+  if (e1 || !prof) { showAuth('login'); authMsg('Your account has no profile yet. Ask the admin to run the setup.'); await db.auth.signOut(); return; }
+  if (!prof.active) { showAuth('login'); authMsg('Your account is switched off. Contact the admin.'); await db.auth.signOut(); return; }
+  state.profile = prof; state.people = (people || []).filter(p => p.active); state.areas = areas || [];
+
+  $('auth').classList.add('hidden'); $('app').classList.remove('hidden');
+  $('meName').textContent = prof.full_name;
+  $('meRole').textContent = prof.role === 'superadmin' ? 'super admin' : prof.role;
+  const h = new Date().getHours();
+  $('greeting').textContent = (h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening') + ', ' + prof.full_name.split(' ')[0];
+  $('todayLabel').textContent = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+
+  fillPeople($('capAssignee'), state.me.id);
+  buildScopeChips();
+  await loadTasks();
+  clearInterval(refreshTimer);
+  refreshTimer = setInterval(loadTasks, 60000);
+  $('capTitle').focus();
+}
+
+function fillPeople(sel, selected) {
+  sel.innerHTML = state.people.map(p =>
+    `<option value="${p.id}" ${p.id === selected ? 'selected' : ''}>${p.id === state.me.id ? 'Me' : esc(p.full_name)}</option>`).join('');
+}
+function fillAreas(sel, selected) {
+  sel.innerHTML = '<option value="">— none —</option>' + state.areas.map(a =>
+    `<option value="${a.id}" ${a.id === selected ? 'selected' : ''}>${esc((a.icon || '') + ' ' + a.name)}</option>`).join('');
+}
+
+function buildScopeChips() {
+  const opts = [['mine', 'My tasks'], ['assigned', 'I assigned to others']];
+  if (isManager()) opts.push(['team', 'My team']);
+  if (isSuper()) opts.push(['all', 'Everyone']);
+  $('scopeChips').innerHTML = opts.map(([k, l]) => `<button class="chip ${state.scope === k ? 'on' : ''}" data-scope="${k}">${l}</button>`).join('');
+  $('scopeChips').querySelectorAll('[data-scope]').forEach(b => b.onclick = () => { state.scope = b.dataset.scope; buildScopeChips(); render(); });
+}
+
+/* =====================================================================
+   DATA
+   ===================================================================== */
+async function loadTasks() {
+  const since = startOfDay().toISOString();
+  // open tasks + anything completed today (security rules decide what is returned)
+  const { data, error } = await db.from('tasks')
+    .select('id, title, notes, assignee_id, created_by, area_id, project_id, due_at, priority, status, completed_at, escalated_at, created_at')
+    .or(`status.eq.open,completed_at.gte.${since}`)
+    .order('due_at', { ascending: true, nullsFirst: false })
+    .limit(1000);
+  if (error) { toast(friendly(error)); return; }
+  state.tasks = data || [];
+  render();
+}
+
+function inScope(t) {
+  const me = state.me.id;
+  switch (state.scope) {
+    case 'mine':     return t.assignee_id === me;
+    case 'assigned': return t.created_by === me && t.assignee_id !== me;
+    case 'team':     return state.people.some(p => p.id === t.assignee_id && p.manager_id === me);
+    default:         return true;
+  }
+}
+
+/* =====================================================================
+   RENDER — My Day
+   ===================================================================== */
+function render() {
+  const now = new Date(), today = startOfDay(), tomorrow = addDays(today, 1), week = addDays(today, 8);
+  const list = state.tasks.filter(inScope);
+  const open = list.filter(t => t.status === 'open');
+  const B = {
+    overdue:  open.filter(t => t.due_at && new Date(t.due_at) < now),
+    today:    open.filter(t => t.due_at && new Date(t.due_at) >= now && new Date(t.due_at) < tomorrow),
+    upcoming: open.filter(t => t.due_at && new Date(t.due_at) >= tomorrow && new Date(t.due_at) < week),
+    later:    open.filter(t => t.due_at && new Date(t.due_at) >= week),
+    nodate:   open.filter(t => !t.due_at),
+    done:     list.filter(t => t.status === 'done').sort((a, b) => new Date(b.completed_at) - new Date(a.completed_at)),
+  };
+  const pr = { urgent: 0, high: 1, normal: 2 };
+  B.nodate.sort((a, b) => pr[a.priority] - pr[b.priority]);
+
+  $('nOverdue').textContent = B.overdue.length; $('nToday').textContent = B.today.length;
+  $('nUpcoming').textContent = B.upcoming.length; $('nDone').textContent = B.done.length;
+
+  const sections = [
+    ['overdue', '⚠ Overdue', B.overdue, 'Nothing overdue. Nice.'],
+    ['today', 'Today', B.today, 'Nothing else due today.'],
+    ['upcoming', 'Next 7 days', B.upcoming, 'Nothing in the next 7 days.'],
+    ['nodate', 'No due date', B.nodate, null],
+    ['later', 'Later', B.later, null],
+    ['done', '✓ Done today', B.done, null],
+  ];
+  $('buckets').innerHTML = sections.filter(([, , arr, empty]) => arr.length || empty).map(([key, title, arr, empty]) => `
+    <section class="bucket ${key}" id="b-${key}">
+      <h3>${title} <span class="count">${arr.length}</span></h3>
+      <div class="list">${arr.length ? arr.map(taskRow).join('') : `<div class="empty">${empty}</div>`}</div>
+    </section>`).join('');
+
+  $('buckets').querySelectorAll('.task').forEach(row => {
+    row.onclick = e => { if (!e.target.closest('.check')) openTask(row.dataset.id); };
+    row.querySelector('.check').onclick = () => toggleDone(row.dataset.id);
+  });
+}
+
+function taskRow(t) {
+  const me = state.me.id, now = new Date();
+  const late = t.status === 'open' && t.due_at && new Date(t.due_at) < now;
+  const meta = [];
+  if (t.status === 'done') meta.push('done ' + fmtTime(new Date(t.completed_at)));
+  else if (t.due_at) meta.push(`<span class="${late ? 'late' : ''}">${relDue(t.due_at)}</span>`);
+  if (t.assignee_id !== me) meta.push('→ ' + esc(personName(t.assignee_id)));
+  if (t.created_by !== me && t.created_by !== t.assignee_id) meta.push('from ' + esc(personName(t.created_by)));
+  const area = state.areas.find(a => a.id === t.area_id); if (area) meta.push(esc((area.icon || '') + ' ' + area.name));
+  return `<div class="task ${t.status === 'done' ? 'done' : ''}" data-id="${t.id}">
+    <div class="check" title="${t.status === 'done' ? 'Mark not done' : 'Mark done'}">${t.status === 'done' ? '✓' : ''}</div>
+    <div class="t-body"><div class="t-title">${esc(t.title)}</div><div class="t-meta">${meta.join(' · ')}</div></div>
+    ${t.escalated_at && t.status === 'open' ? '<span class="esc">Escalated</span>' : ''}
+    ${t.priority !== 'normal' ? `<span class="pri ${t.priority}">${t.priority}</span>` : ''}
+  </div>`;
+}
+
+document.querySelectorAll('.stat').forEach(s => s.onclick = () => {
+  const el = $('b-' + s.dataset.jump); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+
+/* =====================================================================
+   QUICK CAPTURE
+   ===================================================================== */
+document.querySelectorAll('.capture [data-due]').forEach(c => c.onclick = () => {
+  state.capDue = c.dataset.due; $('capCustom').value = '';
+  document.querySelectorAll('.capture [data-due]').forEach(x => x.classList.toggle('on', x === c));
+});
+$('capCustom').onchange = () => {
+  if ($('capCustom').value) { state.capDue = 'custom'; document.querySelectorAll('.capture [data-due]').forEach(x => x.classList.remove('on')); }
+};
+function captureDue() {
+  const now = new Date(), d = new Date();
+  switch (state.capDue) {
+    case '1h':  return new Date(now.getTime() + 36e5).toISOString();
+    case 'eod': d.setHours(18, 0, 0, 0); if (d < now) d.setTime(now.getTime() + 36e5); return d.toISOString();
+    case 'tom': { const t = addDays(startOfDay(), 1); t.setHours(9, 0, 0, 0); return t.toISOString(); }
+    case 'custom': return fromLocalInput($('capCustom').value);
+    default: return null;
+  }
+}
+$('captureForm').onsubmit = async e => {
+  e.preventDefault();
+  const title = $('capTitle').value.trim(); if (!title) return;
+  const row = { title, due_at: captureDue(), assignee_id: $('capAssignee').value, priority: $('capPriority').value };
+  $('capTitle').value = '';
+  const { data, error } = await db.from('tasks').insert(row).select().single();
+  if (error) { $('capTitle').value = title; toast(friendly(error)); return; }
+  state.tasks.push(data); render();
+  toast(row.assignee_id === state.me.id ? 'Task added' : 'Task assigned to ' + personName(row.assignee_id));
+  $('capPriority').value = 'normal';
+  $('capTitle').focus();
+};
+
+/* =====================================================================
+   COMPLETE / REOPEN
+   ===================================================================== */
+async function toggleDone(id, fromModal) {
+  const t = state.tasks.find(x => x.id === id); if (!t) return;
+  const next = t.status === 'done' ? 'open' : 'done';
+  const { data, error } = await db.from('tasks').update({ status: next }).eq('id', id).select().single();
+  if (error) { toast(friendly(error)); return; }
+  Object.assign(t, data); render();
+  if (fromModal) closeTask();
+  if (next === 'done') toast('Done: ' + t.title, () => toggleDone(id));
+}
+
+/* =====================================================================
+   TASK DETAIL
+   ===================================================================== */
+async function openTask(id) {
+  const t = state.tasks.find(x => x.id === id); if (!t) return;
+  state.editing = t;
+  $('tTitle').value = t.title; $('tNotes').value = t.notes || '';
+  $('tDue').value = toLocalInput(t.due_at); $('tPriority').value = t.priority;
+  fillPeople($('tAssignee'), t.assignee_id); fillAreas($('tArea'), t.area_id);
+  $('tToggle').textContent = t.status === 'done' ? 'Reopen' : 'Mark done';
+  $('tInfo').innerHTML = [`Created by ${esc(personName(t.created_by))} on ${fmtDay(new Date(t.created_at))}`,
+    t.escalated_at ? `<span class="late">Escalated to manager ${fmtDay(new Date(t.escalated_at))}</span>` : ''].filter(Boolean).join(' · ');
+  $('tDelete').classList.toggle('hidden', !(t.created_by === state.me.id || isSuper()));
+  $('taskModal').classList.remove('hidden');
+  $('tHistory').textContent = 'Loading history…';
+  const { data } = await db.from('task_log').select('event, by_user, at, details').eq('task_id', id).order('at', { ascending: false });
+  const label = { created: 'created', completed: 'marked done', reopened: 'reopened', due_changed: 'changed the due date',
+                  reassigned: 'reassigned', reminded: 'reminder sent', escalated: 'escalated to manager' };
+  $('tHistory').innerHTML = '<b>History</b>' + (data || []).map(l =>
+    `<div>${fmtDay(new Date(l.at))} ${fmtTime(new Date(l.at))} — ${l.by_user ? esc(personName(l.by_user)) + ' ' : ''}${label[l.event] || l.event}</div>`).join('');
+}
+function closeTask() { $('taskModal').classList.add('hidden'); state.editing = null; }
+$('tClose').onclick = closeTask;
+$('taskModal').onclick = e => { if (e.target.id === 'taskModal') closeTask(); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && state.editing) closeTask(); });
+$('tToggle').onclick = () => toggleDone(state.editing.id, true);
+
+$('taskForm').onsubmit = async e => {
+  e.preventDefault();
+  const t = state.editing;
+  const changes = { title: $('tTitle').value.trim(), notes: $('tNotes').value.trim() || null, due_at: fromLocalInput($('tDue').value),
+                    priority: $('tPriority').value, assignee_id: $('tAssignee').value, area_id: $('tArea').value || null };
+  const { data, error } = await db.from('tasks').update(changes).eq('id', t.id).select().single();
+  if (error) { toast(friendly(error)); return; }
+  Object.assign(t, data); render(); closeTask(); toast('Saved');
+};
+$('tDelete').onclick = async () => {
+  const t = state.editing;
+  if (!confirm('Delete "' + t.title + '"? This cannot be undone.')) return;
+  const { error } = await db.from('tasks').delete().eq('id', t.id);
+  if (error) { toast(friendly(error)); return; }
+  state.tasks = state.tasks.filter(x => x.id !== t.id); render(); closeTask(); toast('Deleted');
+};
+
+// Refresh when the person comes back to the tab
+document.addEventListener('visibilitychange', () => { if (!document.hidden && state.me) loadTasks(); });
+</script>
+</body>
+</html>
